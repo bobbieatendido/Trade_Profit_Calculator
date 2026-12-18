@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MT5 Position & Profit Calculator</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Inter & JetBrains Mono Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            terminal: {
+              bg: '#090b0f',
+              card: '#11151d',
+              panel: '#161b26',
+              border: '#232b3a',
+              accent: '#3b82f6',
+              profit: '#10b981',
+              loss: '#ef4444',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom subtle scrollbar and clean number inputs */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+    body {
+      background-color: #090b0f;
+      color: #e2e8f0;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-blue-500/30 selection:text-blue-200 pb-10">
+
+  <!-- Top Navigation / Header -->
+  <header class="border-b border-terminal-border bg-terminal-card/90 backdrop-blur sticky top-0 z-20">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-blue-600/20 border border-blue-500/40 flex items-center justify-center text-blue-400 font-mono font-bold text-sm">
+          FM
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight">
+            Fusion Markets Zero • Profit Calculator
+          </h1>
+          <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
+            <span class="px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              Account: Zero
+            </span>
+            <span class="px-2 py-0.5 rounded text-[11px] font-mono bg-terminal-panel text-slate-300 border border-terminal-border">
+              MT5 • USD • 1:100 Leverage
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button
+          id="btnReset"
+          type="button"
+          class="px-3 py-1.5 rounded-lg text-xs font-medium bg-terminal-panel hover:bg-slate-800 text-slate-300 border border-terminal-border transition active:scale-95"
+        >
+          Reset Example
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 pt-5 space-y-5">
+
+    <!-- Two-Column Calculator & Results Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- LEFT COLUMN: Clean Trade Setup Form (7 cols) -->
+      <div class="lg:col-span-7 space-y-5">
+
+        <!-- Step 1: Instrument & Direction Card -->
+        <div class="bg-terminal-card border border-terminal-border rounded-2xl p-5 shadow-lg space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-terminal-border pb-3">
+            <div>
+              <h2 class="text-sm font-semibold text-white">1. Instrument &amp; Trade Direction</h2>
+              <p class="text-xs text-slate-400">Fusion Markets Zero specs &amp; pip values are built in</p>
+            </div>
+            <span id="instrumentSpecBadge" class="px-2.5 py-1 rounded-lg text-[11px] font-mono bg-blue-500/10 text-blue-300 border border-blue-500/30">
+              US Tech 100 • $0.01 / pt at 0.01 lot
+            </span>
+          </div>
+
+          <!-- Category Quick Filter Pills -->
+          <div id="categoryTabs" class="flex flex-wrap gap-1.5">
+            <button type="button" data-cat="ALL" class="cat-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition">All (23)</button>
+            <button type="button" data-cat="INDICES" class="cat-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition">Indices</button>
+            <button type="button" data-cat="METALS" class="cat-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition">Metals &amp; Oil</button>
+            <button type="button" data-cat="FOREX" class="cat-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition">Forex</button>
+            <button type="button" data-cat="CRYPTO" class="cat-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition">Crypto</button>
+          </div>
+
+          <!-- Instrument Selector & Buy/Sell Toggle -->
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3.5 items-end">
+            <div class="sm:col-span-7">
+              <label for="instrumentSelect" class="block text-xs font-medium text-slate-300 mb-1.5">
+                Select Instrument
+              </label>
+              <select
+                id="instrumentSelect"
+                class="w-full bg-terminal-panel border border-terminal-border focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-white outline-none transition"
+              >
+                <!-- Populated dynamically -->
+              </select>
+            </div>
+
+            <div class="sm:col-span-5">
+              <label class="block text-xs font-medium text-slate-300 mb-1.5">Order Direction</label>
+              <div class="grid grid-cols-2 gap-1.5 bg-terminal-panel p-1 rounded-xl border border-terminal-border">
+                <button
+                  type="button"
+                  id="sideBuyBtn"
+                  class="py-2 rounded-lg text-xs font-bold tracking-wide transition"
+                >
+                  BUY (Long)
+                </button>
+                <button
+                  type="button"
+                  id="sideSellBtn"
+                  class="py-2 rounded-lg text-xs font-bold tracking-wide transition"
+                >
+                  SELL (Short)
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 2: Capital, Lot Size & Fusion Markets Commission -->
+        <div class="bg-terminal-card border border-terminal-border rounded-2xl p-5 shadow-lg space-y-4">
+          <div class="border-b border-terminal-border pb-3">
+            <h2 class="text-sm font-semibold text-white">2. Account Capital, Lot Size &amp; Commission</h2>
+            <p class="text-xs text-slate-400">Fusion Markets Zero commission ($2.25/side = $4.50/lot RT) scales with lot size</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <!-- Account Capital -->
+            <div>
+              <label for="capitalInput" class="block text-xs font-medium text-slate-300 mb-1.5">
+                Account Capital ($ USD)
+              </label>
+              <div class="relative">
+                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-mono text-sm">$</span>
+                <input
+                  id="capitalInput"
+                  type="number"
+                  step="any"
+                  min="0"
+                  value="100"
+                  class="w-full bg-terminal-panel border border-terminal-border focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-xl pl-8 pr-3.5 py-2.5 text-sm font-mono font-semibold text-white outline-none transition"
+                />
+              </div>
+              <div id="capitalPhpSubtext" class="text-[11px] font-mono text-slate-400 mt-1.5">
+                ≈ ₱6,417.00 PHP
+              </div>
+            </div>
+
+            <!-- Lot Size -->
+            <div>
+              <label for="lotSizeInput" class="block text-xs font-medium text-slate-300 mb-1.5">
+                Lot Size (Volume)
+              </label>
+              <input
+                id="lotSizeInput"
+                type="number"
+                step="0.01"
+                min="0.001"
+                value="0.01"
+                class="w-full bg-terminal-panel border border-terminal-border focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-xl px-3.5 py-2.5 text-sm font-mono font-semibold text-white outline-none transition"
+              />
+              <!-- Quick Lot Preset Pills -->
+              <div class="flex flex-wrap gap-1.5 mt-2">
+                <button type="button" data-lot="0.01" class="quick-lot px-2 py-1 text-[11px] font-mono rounded-lg bg-terminal-panel hover:bg-slate-800 text-slate-300 border border-terminal-border transition">0.01</button>
+                <button type="button" data-lot="0.02" class="quick-lot px-2 py-1 text-[11px] font-mono rounded-lg bg-terminal-panel hover:bg-slate-800 text-slate-300 border border-terminal-border transition">0.02</button>
+                <button type="button" data-lot="0.05" class="quick-lot px-2 py-1 text-[11px] font-mono rounded-lg bg-terminal-panel hover:bg-slate-800 text-slate-300 border border-terminal-border transition">0.05</button>
+                <button type="button" data-lot="0.10" class="quick-lot px-2 py-1 text-[11px] font-mono rounded-lg bg-terminal-panel hover:bg-slate-800 text-slate-300 border border-terminal-border transition">0.10</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- USD to PHP Rate & Locked Fusion Zero Commission Status -->
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3.5 items-center bg-terminal-panel/70 border border-terminal-border rounded-xl p-3.5">
+            <div class="sm:col-span-5">
+              <label for="usdPhpRateInput" class="block text-xs font-medium text-slate-300 mb-1">
+                USD &rarr; PHP Rate (₱)
+              </label>
+              <div class="relative">
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-mono text-xs">₱</span>
+                <input
+                  id="usdPhpRateInput"
+                  type="number"
+                  step="any"
+                  min="0.01"
+                  value="64.17"
+                  class="w-full bg-terminal-card border border-terminal-border focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-lg pl-7 pr-3 py-1.5 text-sm font-mono font-semibold text-white outline-none transition"
+                />
+              </div>
+            </div>
+
+            <div class="sm:col-span-7 space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-semibold text-slate-200">Zero Account Commission</span>
+                <span id="commissionComputedTag" class="text-xs font-mono font-semibold text-amber-400">
+                  $0.00 ($0.00/lot)
+                </span>
+              </div>
+              <p id="commissionRuleNote" class="text-[11px] text-slate-400 leading-relaxed">
+                Indices, Oil &amp; Crypto carry $0.00 commission on Fusion Zero (Forex &amp; Metals: $2.25/side = $4.50/lot RT).
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 3: Entry, Take Profit & Stop Loss Card -->
+        <div class="bg-terminal-card border border-terminal-border rounded-2xl p-5 shadow-lg space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-terminal-border pb-3">
+            <div>
+              <h2 class="text-sm font-semibold text-white">3. Trade Prices (Entry &amp; Target)</h2>
+              <p class="text-xs text-slate-400">Enter where you open and where you plan to close</p>
+            </div>
+            <span id="liveMovePill" class="px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+              +330.80 pts (+33,080 MT5 pts)
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <!-- Entry Price -->
+            <div>
+              <label for="entryPriceInput" class="block text-xs font-medium text-slate-300 mb-1.5">
+                Entry Price
+              </label>
+              <input
+                id="entryPriceInput"
+                type="number"
+                step="any"
+                value="21500.00"
+                class="w-full bg-terminal-panel border border-terminal-border focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-xl px-3.5 py-2.5 text-sm font-mono font-semibold text-white outline-none transition"
+                placeholder="e.g. 21500.00"
+              />
+            </div>
+
+            <!-- Take Profit Price -->
+            <div>
+              <label for="tpPriceInput" class="block text-xs font-medium text-emerald-400 mb-1.5">
+                Take Profit (TP) Price
+              </label>
+              <input
+                id="tpPriceInput"
+                type="number"
+                step="any"
+                value="21830.80"
+                class="w-full bg-terminal-panel border border-emerald-500/40 focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400 rounded-xl px-3.5 py-2.5 text-sm font-mono font-semibold text-white outline-none transition"
+                placeholder="Target price"
+              />
+            </div>
+
+            <!-- Optional Stop Loss Price -->
+            <div>
+              <label for="slPriceInput" class="block text-xs font-medium text-slate-400 mb-1.5">
+                Stop Loss (SL) <span class="text-slate-500">(Optional)</span>
+              </label>
+              <input
+                id="slPriceInput"
+                type="number"
+                step="any"
+                value=""
+                class="w-full bg-terminal-panel border border-terminal-border focus:border-rose-500 focus:ring-1 focus:ring-rose-500 rounded-xl px-3.5 py-2.5 text-sm font-mono font-semibold text-white outline-none transition"
+                placeholder="Optional SL"
+              />
+            </div>
+          </div>
+
+          <!-- Wrong-Side Direction Warning Banner (shown only if TP is opposite of Buy/Sell) -->
+          <div id="directionAlertBanner" class="hidden bg-rose-500/10 border border-rose-500/30 rounded-xl px-3.5 py-2.5 text-xs text-rose-300 flex items-center justify-between gap-2">
+            <span id="directionAlertText">Note: Your TP price is below your Entry price for a BUY trade (resulting in a loss).</span>
+            <button type="button" id="flipDirectionBtn" class="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 font-semibold shrink-0 transition">
+              Switch Side
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- RIGHT COLUMN: Real-Time Profit & Risk Output Dashboard (5 cols) -->
+      <div class="lg:col-span-5 space-y-5">
+
+        <!-- Primary PnL Hero Card -->
+        <div id="pnlHeroCard" class="bg-terminal-card border border-emerald-500/40 rounded-2xl p-5 shadow-xl relative overflow-hidden">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Estimated Net Profit
+            </span>
+            <span id="pnlBadge" class="px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+              +3.31% Growth
+            </span>
+          </div>
+
+          <!-- Big Net PnL Value (USD + PHP) -->
+          <div class="flex items-start justify-between gap-2 my-1">
+            <div>
+              <div id="netPnlDisplay" class="text-3xl sm:text-4xl font-mono font-bold tracking-tight text-emerald-400">
+                +$3.31
+              </div>
+              <div id="netPnlPhpDisplay" class="text-base sm:text-lg font-mono font-semibold text-emerald-300/90 mt-0.5">
+                +₱212.40 PHP
+              </div>
+            </div>
+            <button
+              id="copySummaryBtn"
+              type="button"
+              class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-terminal-panel hover:bg-slate-800 text-slate-300 border border-terminal-border transition active:scale-95 shrink-0"
+              title="Copy trade summary"
+            >
+              Copy
+            </button>
+          </div>
+
+          <!-- Top Summary Metrics -->
+          <div class="grid grid-cols-2 gap-3 pt-3 mt-3 border-t border-terminal-border">
+            <div class="bg-terminal-panel/90 rounded-xl p-3 border border-terminal-border">
+              <div class="text-[11px] text-slate-400 mb-0.5">New Balance</div>
+              <div id="newBalanceDisplay" class="text-base font-mono font-bold text-white">
+                $103.31
+              </div>
+              <div id="newBalancePhpDisplay" class="text-[11px] font-mono text-slate-400 mt-0.5">
+                ₱6,629.40
+              </div>
+            </div>
+
+            <div class="bg-terminal-panel/90 rounded-xl p-3 border border-terminal-border">
+              <div class="text-[11px] text-slate-400 mb-0.5">1:100 Margin Used</div>
+              <div id="marginUsedDisplay" class="text-base font-mono font-bold text-white">
+                $2.15
+              </div>
+              <div id="freeMarginDisplay" class="text-[11px] font-mono text-emerald-400 mt-0.5">
+                Free: $97.85
+              </div>
+            </div>
+          </div>
+
+          <!-- Insufficient Margin Warning Banner (1:100 Leverage Check) -->
+          <div id="marginWarningBanner" class="hidden mt-3 bg-rose-500/15 border border-rose-500/40 rounded-xl px-3 py-2 text-xs text-rose-300 font-medium">
+            Insufficient margin at 1:100 leverage! Reduce lot size or increase capital.
+          </div>
+
+          <!-- Detailed Receipt Breakdown -->
+          <div class="mt-4 pt-3 border-t border-terminal-border space-y-2 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="text-slate-400">Price Move</span>
+              <span id="receiptMoveDisplay" class="font-mono font-semibold text-slate-200">+330.80 index pts</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-slate-400" id="receiptUnitRateLabel">Value per 1.00 index pt</span>
+              <span id="receiptUnitRateDisplay" class="font-mono text-slate-300">$0.0100</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-slate-400">Gross Trade PnL</span>
+              <span id="receiptGrossDisplay" class="font-mono font-semibold text-slate-200">+$3.31</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-slate-400">Fusion Zero Commission</span>
+              <span id="receiptCommDisplay" class="font-mono text-amber-400">$0.00</span>
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t border-terminal-border/80 text-sm">
+              <span class="font-semibold text-white">Net Profit / Loss</span>
+              <span id="receiptNetDisplay" class="font-mono font-bold text-emerald-400">+$3.31 (₱212.40)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Optional Stop Loss & Risk-to-Reward Card -->
+        <div id="slRiskCard" class="bg-terminal-card border border-terminal-border rounded-2xl p-5 shadow-lg space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-semibold text-white">Stop Loss &amp; Risk-to-Reward</h3>
+              <p class="text-xs text-slate-400" id="slSubtitle">Enter an optional SL price to see risk &amp; R:R</p>
+            </div>
+            <span id="rrBadge" class="px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-terminal-panel text-slate-400 border border-terminal-border">
+              R:R —
+            </span>
+          </div>
+
+          <div id="slDetailsGrid" class="hidden grid-cols-2 gap-3 pt-1">
+            <div class="bg-terminal-panel/90 rounded-xl p-3 border border-rose-500/30">
+              <div class="text-[11px] text-slate-400 mb-0.5">Net Loss if SL Hit</div>
+              <div id="slLossDisplay" class="text-base font-mono font-bold text-rose-400">
+                -$0.00
+              </div>
+              <div id="slLossPhpDisplay" class="text-[11px] font-mono text-rose-300/80 mt-0.5">
+                -₱0.00 PHP
+              </div>
+            </div>
+
+            <div class="bg-terminal-panel/90 rounded-xl p-3 border border-terminal-border">
+              <div class="text-[11px] text-slate-400 mb-0.5">Capital Risked</div>
+              <div id="slRiskPctDisplay" class="text-base font-mono font-bold text-white">
+                0.00%
+              </div>
+              <div id="slBalAfterDisplay" class="text-[11px] font-mono text-slate-400 mt-0.5">
+                Bal if SL: $100.00
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- Toast Notification for Clipboard Copy -->
+  <div
+    id="toastNotification"
+    class="fixed bottom-5 right-5 z-50 translate-y-16 opacity-0 pointer-events-none transition-all duration-300 bg-slate-800 text-white border border-slate-600 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-medium flex items-center gap-2"
+  >
+    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+    <span id="toastText">Copied summary to clipboard</span>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. FUSION MARKETS ZERO MT5 INSTRUMENT CATALOG (23 INSTRUMENTS)
+    // =========================================================================
+    // Internal reference FX rates for non-USD quote/base conversions (kept clean
+    // behind the scenes so only USD -> PHP needs user input).
+    const REF_FX = {
+      USDJPY: 150.00,
+      EURUSD: 1.08,
+      GBPUSD: 1.27,
+      AUDUSD: 0.65,
+      NZDUSD: 0.59,
+      USDCAD: 1.40,
+      USDCHF: 0.88
+    };
+
+    const INSTRUMENTS = [
+      // --- INDICES (Contract Size = 1, $0.00 Zero Commission) ---
+      { symbol: 'NAS100', name: 'US Tech 100 (Nasdaq)', category: 'INDICES', contractSize: 1, digits: 2, unitSize: 1, unitLabel: 'index pt', baseCcy: 'USD', quoteCcy: 'USD', zeroCommPerLot: 0, sampleEntry: 21500.00, sampleTp: 21830.80 },
+      { symbol: 'US30',   name: 'Wall Street 30 (Dow)', category: 'INDICES', contractSize: 1, digits: 2, unitSize: 1, unitLabel: 'index pt', baseCcy: 'USD', quoteCcy: 'USD', zeroCommPerLot: 0, sampleEntry: 44000.00, sampleTp: 44350.00 },
+      { symbol: 'SPX500', name: 'US S&P 500',           category: 'INDICES', contractSize: 1, digits: 2, unitSize: 1, unitLabel: 'index pt', baseCcy: 'USD', quoteCcy: 'USD', zeroCommPerLot: 0, sampleEntry: 6000.00,  sampleTp: 6050.00 },
+      { symbol: 'GER40',  name: 'Germany 40 (DAX)',     category: 'INDICES', contractSize: 1, digits: 2, unitSize: 1, unitLabel: 'index pt', baseCcy: 'EUR', quoteCcy: 'EUR', zeroCommPerLot: 0, sampleEntry: 20200.00, sampleTp: 20400.00 },
+      { symbol: 'UK100',  name: 'UK 100 (FTSE)',        category: 'INDICES', contractSize: 1, digits: 2, unitSize: 1, unitLabel: 'index pt', baseCcy: 'GBP', quoteCcy: 'GBP', zeroCommPerLot: 0, sampleEntry: 8250.00,  sampleTp: 8350.00 },
+      { symbol: 'JP225',  name: 'Japan 225 (Nikkei)',   category: 'INDICES', contractSize: 1, digits: 1, unitSize: 1, unitLabel: 'index pt', baseCcy: 'JPY', quoteCcy: 'JPY', zeroCommPerLot: 0, sampleEntry: 39000.0,  sampleTp: 39500.0 },
+      { symbol: 'AUS200', name: 'Australia 200 (ASX)',  category: 'INDICES', contractSize: 1, digits: 1, unitSize: 1, unitLabel: 'index pt', baseCcy: 'AUD', quoteCcy: 'AUD', zeroCommPerLot: 0, sampleEntry: 8300.0,   sampleTp: 8400.0 },
+
+      // --- METALS & COMMODITIES ---
+      { symbol: 'XAUUSD', name: 'Gold vs US Dollar',    category: 'METALS', contractSize: 100,  digits: 2, unitSize: 1, unitLabel: '$1.00 move',   baseCcy: 'XAU', quoteCcy: 'USD', zeroCommPerLot: 4.50, sampleEntry: 2650.00, sampleTp: 2665.00 },
+      { symbol: 'XAGUSD', name: 'Silver vs US Dollar',  category: 'METALS', contractSize: 5000, digits: 3, unitSize: 1, unitLabel: '$1.00 move',   baseCcy: 'XAG', quoteCcy: 'USD', zeroCommPerLot: 4.50, sampleEntry: 31.000,  sampleTp: 31.500 },
+      { symbol: 'XBRUSD', name: 'Brent Crude Oil',      category: 'METALS', contractSize: 100,  digits: 2, unitSize: 1, unitLabel: '$1.00 barrel', baseCcy: 'XBR', quoteCcy: 'USD', zeroCommPerLot: 0,    sampleEntry: 74.00,   sampleTp: 75.50 },
+      { symbol: 'XTIUSD', name: 'WTI Crude Oil',        category: 'METALS', contractSize: 100,  digits: 2, unitSize: 1, unitLabel: '$1.00 barrel', baseCcy: 'XTI', quoteCcy: 'USD', zeroCommPerLot: 0,    sampleEntry: 70.00,   sampleTp: 71.50 },
+
+      // --- MAJOR & CROSS FOREX PAIRS (Contract Size = 100,000, $4.50/lot RT Zero Commission) ---
+      { symbol: 'EURUSD', name: 'Euro vs US Dollar',           category: 'FOREX', contractSize: 100000, digits: 5, unitSize: 0.0001, unitLabel: 'pip', baseCcy: 'EUR', quoteCcy: 'USD',         zeroCommPerLot: 4.50, sampleEntry: 1.08000, sampleTp: 1.08500 },
+      { symbol: 'GBPUSD', name: 'British Pound vs USD',        category: 'FOREX', contractSize: 100000, digits: 5, unitSize: 0.0001, unitLabel: 'pip', baseCcy: 'GBP', quoteCcy: 'USD',         zeroCommPerLot: 4.50, sampleEntry: 1.27000, sampleTp: 1.27500 },
+      { symbol: 'AUDUSD', name: 'Australian Dollar vs USD',    category: 'FOREX', contractSize: 100000, digits: 5, unitSize: 0.0001, unitLabel: 'pip', baseCcy: 'AUD', quoteCcy: 'USD',         zeroCommPerLot: 4.50, sampleEntry: 0.65000, sampleTp: 0.65500 },
+      { symbol: 'NZDUSD', name: 'New Zealand Dollar vs USD',   category: 'FOREX', contractSize: 100000, digits: 5, unitSize: 0.0001, unitLabel: 'pip', baseCcy: 'NZD', quoteCcy: 'USD',         zeroCommPerLot: 4.50, sampleEntry: 0.59000, sampleTp: 0.59500 },
+      { symbol: 'USDJPY', name: 'US Dollar vs Japanese Yen',   category: 'FOREX', contractSize: 100000, digits: 3, unitSize: 0.01,   unitLabel: 'pip', baseCcy: 'USD', quoteCcy: 'JPY_DYNAMIC', zeroCommPerLot: 4.50, sampleEntry: 150.000, sampleTp: 150.500 },
+      { symbol: 'USDCAD', name: 'US Dollar vs Canadian Dollar',category: 'FOREX', contractSize: 100000, digits: 5, unitSize: 0.0001, unitLabel: 'pip', baseCcy: 'USD', quoteCcy: 'CAD_DYNAMIC', zeroCommPerLot: 4.50, sampleEntry: 1.40000, sampleTp: 1.40500 },
+      { symbol: 'USDCHF', name: 'US Dollar vs Swiss Franc',    category: 'FOREX', contractSize: 100000, digits: 5, unitSize: 0.0001, unitLabel: 'pip', baseCcy: 'USD', quoteCcy: 'CHF_DYNAMIC', zeroCommPerLot: 4.50, sampleEntry: 0.88000, sampleTp: 0.88500 },
+      { symbol: 'EURJPY', name: 'Euro vs Japanese Yen',        category: 'FOREX', contractSize: 100000, digits: 3, unitSize: 0.01,   unitLabel: 'pip', baseCcy: 'EUR', quoteCcy: 'JPY',         zeroCommPerLot: 4.50, sampleEntry: 162.000, sampleTp: 162.500 },
+      { symbol: 'GBPJPY', name: 'British Pound vs JPY',        category: 'FOREX', contractSize: 100000, digits: 3, unitSize: 0.01,   unitLabel: 'pip', baseCcy: 'GBP', quoteCcy: 'JPY',         zeroCommPerLot: 4.50, sampleEntry: 190.500, sampleTp: 191.000 },
+      { symbol: 'AUDJPY', name: 'Australian Dollar vs JPY',    category: 'FOREX', contractSize: 100000, digits: 3, unitSize: 0.01,   unitLabel: 'pip', baseCcy: 'AUD', quoteCcy: 'JPY',         zeroCommPerLot: 4.50, sampleEntry: 97.500,  sampleTp: 98.000 },
+
+      // --- CRYPTO (Contract Size = 1 coin, $0.00 Zero Commission) ---
+      { symbol: 'BTCUSD', name: 'Bitcoin vs US Dollar',  category: 'CRYPTO', contractSize: 1, digits: 2, unitSize: 1, unitLabel: '$1.00 move', baseCcy: 'BTC', quoteCcy: 'USD', zeroCommPerLot: 0, sampleEntry: 95000.00, sampleTp: 96500.00 },
+      { symbol: 'ETHUSD', name: 'Ethereum vs US Dollar', category: 'CRYPTO', contractSize: 1, digits: 2, unitSize: 1, unitLabel: '$1.00 move', baseCcy: 'ETH', quoteCcy: 'USD', zeroCommPerLot: 0, sampleEntry: 3400.00,  sampleTp: 3550.00 },
+    ];
+
+    const CATEGORY_LABELS = {
+      INDICES: 'Indices',
+      METALS: 'Metals & Oil',
+      FOREX: 'Forex Pairs',
+      CRYPTO: 'Crypto'
+    };
+
+    const LEVERAGE = 100; // Locked to 1:100 per Fusion Markets Zero Live account
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+    const state = {
+      categoryFilter: 'ALL',
+      selectedSymbol: 'NAS100',
+      orderSide: 'BUY', // 'BUY' | 'SELL'
+      lastSummaryText: ''
+    };
+
+    // =========================================================================
+    // 3. DOM ELEMENT REFERENCES
+    // =========================================================================
+    const el = {
+      categoryTabs: document.querySelectorAll('.cat-btn'),
+      instrumentSelect: document.getElementById('instrumentSelect'),
+      instrumentSpecBadge: document.getElementById('instrumentSpecBadge'),
+      sideBuyBtn: document.getElementById('sideBuyBtn'),
+      sideSellBtn: document.getElementById('sideSellBtn'),
+      entryPriceInput: document.getElementById('entryPriceInput'),
+      tpPriceInput: document.getElementById('tpPriceInput'),
+      slPriceInput: document.getElementById('slPriceInput'),
+      liveMovePill: document.getElementById('liveMovePill'),
+      directionAlertBanner: document.getElementById('directionAlertBanner'),
+      directionAlertText: document.getElementById('directionAlertText'),
+      flipDirectionBtn: document.getElementById('flipDirectionBtn'),
+      capitalInput: document.getElementById('capitalInput'),
+      capitalPhpSubtext: document.getElementById('capitalPhpSubtext'),
+      lotSizeInput: document.getElementById('lotSizeInput'),
+      usdPhpRateInput: document.getElementById('usdPhpRateInput'),
+      commissionComputedTag: document.getElementById('commissionComputedTag'),
+      commissionRuleNote: document.getElementById('commissionRuleNote'),
+      pnlHeroCard: document.getElementById('pnlHeroCard'),
+      pnlBadge: document.getElementById('pnlBadge'),
+      netPnlDisplay: document.getElementById('netPnlDisplay'),
+      netPnlPhpDisplay: document.getElementById('netPnlPhpDisplay'),
+      newBalanceDisplay: document.getElementById('newBalanceDisplay'),
+      newBalancePhpDisplay: document.getElementById('newBalancePhpDisplay'),
+      marginUsedDisplay: document.getElementById('marginUsedDisplay'),
+      freeMarginDisplay: document.getElementById('freeMarginDisplay'),
+      marginWarningBanner: document.getElementById('marginWarningBanner'),
+      receiptMoveDisplay: document.getElementById('receiptMoveDisplay'),
+      receiptUnitRateLabel: document.getElementById('receiptUnitRateLabel'),
+      receiptUnitRateDisplay: document.getElementById('receiptUnitRateDisplay'),
+      receiptGrossDisplay: document.getElementById('receiptGrossDisplay'),
+      receiptCommDisplay: document.getElementById('receiptCommDisplay'),
+      receiptNetDisplay: document.getElementById('receiptNetDisplay'),
+      slSubtitle: document.getElementById('slSubtitle'),
+      rrBadge: document.getElementById('rrBadge'),
+      slDetailsGrid: document.getElementById('slDetailsGrid'),
+      slLossDisplay: document.getElementById('slLossDisplay'),
+      slLossPhpDisplay: document.getElementById('slLossPhpDisplay'),
+      slRiskPctDisplay: document.getElementById('slRiskPctDisplay'),
+      slBalAfterDisplay: document.getElementById('slBalAfterDisplay'),
+      copySummaryBtn: document.getElementById('copySummaryBtn'),
+      btnReset: document.getElementById('btnReset'),
+      toastNotification: document.getElementById('toastNotification'),
+      toastText: document.getElementById('toastText'),
+    };
+
+    // =========================================================================
+    // 4. FORMATTING, MARGIN & CONVERSION HELPERS
+    // =========================================================================
+    function getSelectedInstrument() {
+      return INSTRUMENTS.find((i) => i.symbol === state.selectedSymbol) || INSTRUMENTS[0];
+    }
+
+    function formatSignedCurrency(val, symbol = '$', decimals = 2) {
+      const absVal = Math.abs(val);
+      const formatted = absVal.toLocaleString('en-US', {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+      });
+      if (val > 0.00001) return `+${symbol}${formatted}`;
+      if (val < -0.00001) return `-${symbol}${formatted}`;
+      return `${symbol}${formatted}`;
+    }
+
+    function formatPlainCurrency(val, symbol = '$', decimals = 2) {
+      const sign = val < 0 ? '-' : '';
+      const formatted = Math.abs(val).toLocaleString('en-US', {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+      });
+      return `${sign}${symbol}${formatted}`;
+    }
+
+    /**
+     * Converts quote-currency PnL into USD account currency automatically.
+     */
+    function getUsdConversionMultiplier(inst, exitPrice) {
+      switch (inst.quoteCcy) {
+        case 'USD':
+          return 1;
+        case 'JPY_DYNAMIC':
+          return 1 / (exitPrice > 0 ? exitPrice : REF_FX.USDJPY);
+        case 'CAD_DYNAMIC':
+          return 1 / (exitPrice > 0 ? exitPrice : REF_FX.USDCAD);
+        case 'CHF_DYNAMIC':
+          return 1 / (exitPrice > 0 ? exitPrice : REF_FX.USDCHF);
+        case 'JPY':
+          return 1 / REF_FX.USDJPY;
+        case 'EUR':
+          return REF_FX.EURUSD;
+        case 'GBP':
+          return REF_FX.GBPUSD;
+        case 'AUD':
+          return REF_FX.AUDUSD;
+        default:
+          return 1;
+      }
+    }
+
+    /**
+     * Calculates 1:100 required margin in USD for any instrument.
+     */
+    function calculateRequiredMarginUsd(inst, entryPrice, lotSize) {
+      if (lotSize <= 0) return 0;
+      const notionalUnits = inst.contractSize * lotSize;
+
+      // Forex pairs: margin is based on base currency notional converted to USD / 100
+      if (inst.category === 'FOREX') {
+        if (inst.baseCcy === 'USD') {
+          return notionalUnits / LEVERAGE;
+        }
+        if (inst.quoteCcy === 'USD' && entryPrice > 0) {
+          return (notionalUnits * entryPrice) / LEVERAGE;
+        }
+        const baseToUsd = REF_FX[`${inst.baseCcy}USD`] || 1;
+        return (notionalUnits * baseToUsd) / LEVERAGE;
+      }
+
+      // Indices, Metals, Oil & Crypto: (ContractSize * Lot * EntryPrice * QuoteToUsd) / 100
+      const price = entryPrice > 0 ? entryPrice : inst.sampleEntry;
+      const quoteToUsd = getUsdConversionMultiplier(inst, price);
+      return (notionalUnits * price * quoteToUsd) / LEVERAGE;
+    }
+
+    // =========================================================================
+    // 5. POPULATE INSTRUMENT DROPDOWN & SYNC BUTTON STYLES
+    // =========================================================================
+    function renderInstrumentDropdown() {
+      const filtered = state.categoryFilter === 'ALL'
+        ? INSTRUMENTS
+        : INSTRUMENTS.filter((i) => i.category === state.categoryFilter);
+
+      el.instrumentSelect.innerHTML = '';
+
+      if (state.categoryFilter === 'ALL') {
+        ['INDICES', 'METALS', 'FOREX', 'CRYPTO'].forEach((catKey) => {
+          const group = document.createElement('optgroup');
+          group.label = CATEGORY_LABELS[catKey];
+          INSTRUMENTS.filter((i) => i.category === catKey).forEach((inst) => {
+            const opt = document.createElement('option');
+            opt.value = inst.symbol;
+            opt.textContent = `${inst.symbol} — ${inst.name}`;
+            group.appendChild(opt);
+          });
+          el.instrumentSelect.appendChild(group);
+        });
+      } else {
+        filtered.forEach((inst) => {
+          const opt = document.createElement('option');
+          opt.value = inst.symbol;
+          opt.textContent = `${inst.symbol} — ${inst.name}`;
+          el.instrumentSelect.appendChild(opt);
+        });
+      }
+
+      if (!filtered.some((i) => i.symbol === state.selectedSymbol) && filtered.length > 0) {
+        selectInstrument(filtered[0].symbol, true);
+      } else {
+        el.instrumentSelect.value = state.selectedSymbol;
+      }
+    }
+
+    function selectInstrument(symbol, loadSamplePrices = true) {
+      state.selectedSymbol = symbol;
+      const inst = getSelectedInstrument();
+      el.instrumentSelect.value = inst.symbol;
+
+      if (loadSamplePrices) {
+        state.orderSide = 'BUY';
+        el.entryPriceInput.value = inst.sampleEntry.toFixed(inst.digits);
+        el.tpPriceInput.value = inst.sampleTp.toFixed(inst.digits);
+        el.slPriceInput.value = '';
+      }
+
+      syncControls();
+      calculateAndRender();
+    }
+
+    function syncControls() {
+      el.categoryTabs.forEach((btn) => {
+        const active = btn.dataset.cat === state.categoryFilter;
+        btn.className = active
+          ? 'cat-btn px-3 py-1.5 rounded-lg text-xs font-semibold border bg-blue-600 text-white border-blue-500 shadow transition'
+          : 'cat-btn px-3 py-1.5 rounded-lg text-xs font-semibold border bg-terminal-panel hover:bg-slate-800 text-slate-300 border-terminal-border transition';
+      });
+
+      if (state.orderSide === 'BUY') {
+        el.sideBuyBtn.className = 'py-2 rounded-lg text-xs font-bold tracking-wide bg-emerald-600 text-white shadow shadow-emerald-600/20 transition';
+        el.sideSellBtn.className = 'py-2 rounded-lg text-xs font-bold tracking-wide text-slate-400 hover:text-white transition';
+      } else {
+        el.sideSellBtn.className = 'py-2 rounded-lg text-xs font-bold tracking-wide bg-rose-600 text-white shadow shadow-rose-600/20 transition';
+        el.sideBuyBtn.className = 'py-2 rounded-lg text-xs font-bold tracking-wide text-slate-400 hover:text-white transition';
+      }
+    }
+
+    // =========================================================================
+    // 6. CORE PROFIT, MARGIN, PHP CONVERSION & STOP LOSS CALCULATION
+    // =========================================================================
+    function calculateAndRender() {
+      const inst = getSelectedInstrument();
+      const capital = Math.max(0, parseFloat(el.capitalInput.value) || 0);
+      const lotSize = Math.max(0, parseFloat(el.lotSizeInput.value) || 0);
+      const usdToPhp = Math.max(0.01, parseFloat(el.usdPhpRateInput.value) || 64.17);
+      const entryPrice = parseFloat(el.entryPriceInput.value) || 0;
+      const tpPrice = parseFloat(el.tpPriceInput.value) || 0;
+      const slRaw = el.slPriceInput.value.trim();
+      const slPrice = slRaw !== '' ? parseFloat(slRaw) : null;
+
+      // Capital in PHP subtext
+      el.capitalPhpSubtext.textContent = `≈ ${formatPlainCurrency(capital * usdToPhp, '₱', 2)} PHP`;
+
+      // Signed price delta based on BUY or SELL
+      const signedPriceDelta = state.orderSide === 'BUY'
+        ? (tpPrice - entryPrice)
+        : (entryPrice - tpPrice);
+
+      const signedUnits = signedPriceDelta / inst.unitSize;
+      const pointMultiplier = Math.pow(10, inst.digits);
+      const signedMt5Points = Math.round(signedPriceDelta * pointMultiplier);
+
+      // USD conversion & dollar value per trading unit
+      const usdMult = getUsdConversionMultiplier(inst, tpPrice || entryPrice);
+      const dollarPerUnit = inst.contractSize * inst.unitSize * lotSize * usdMult;
+
+      el.instrumentSpecBadge.textContent = `${inst.name} • $${dollarPerUnit.toFixed(4)} / ${inst.unitLabel}`;
+
+      // Wrong-side TP warning
+      if (entryPrice > 0 && tpPrice > 0 && signedPriceDelta < -0.0000001) {
+        el.directionAlertBanner.classList.remove('hidden');
+        el.directionAlertText.textContent = state.orderSide === 'BUY'
+          ? `TP (${tpPrice}) is below Entry (${entryPrice}) on a BUY order — this results in a loss.`
+          : `TP (${tpPrice}) is above Entry (${entryPrice}) on a SELL order — this results in a loss.`;
+      } else {
+        el.directionAlertBanner.classList.add('hidden');
+      }
+
+      // Locked Fusion Markets Zero Commission ($4.50/lot RT on Forex & Metals, $0.00 on Indices/Oil/Crypto)
+      const commRatePerLot = inst.zeroCommPerLot;
+      const totalCommission = commRatePerLot * lotSize;
+
+      el.commissionComputedTag.textContent = totalCommission > 0
+        ? `-$${totalCommission.toFixed(3)} ($4.50/lot RT)`
+        : `$0.00 (Zero Commission Asset)`;
+      el.commissionRuleNote.textContent = commRatePerLot > 0
+        ? `${inst.symbol} charges $2.25/side ($4.50/lot round-trip) on Fusion Markets Zero.`
+        : `${inst.symbol} has $0.00 commission on Fusion Markets Zero (spread-only).`;
+
+      // Gross, Net PnL & PHP Equivalents
+      const grossPnl = signedUnits * dollarPerUnit;
+      const netPnl = grossPnl - totalCommission;
+      const netPnlPhp = netPnl * usdToPhp;
+      const newBalance = capital + netPnl;
+      const newBalancePhp = newBalance * usdToPhp;
+      const roiPercent = capital > 0 ? (netPnl / capital) * 100 : 0;
+
+      // 1:100 Leverage Margin Check
+      const requiredMargin = calculateRequiredMarginUsd(inst, entryPrice, lotSize);
+      const freeMargin = capital - requiredMargin;
+      const isMarginExceeded = requiredMargin > capital && lotSize > 0;
+
+      el.marginUsedDisplay.textContent = formatPlainCurrency(requiredMargin, '$', 2);
+      el.freeMarginDisplay.textContent = `Free: ${formatPlainCurrency(freeMargin, '$', 2)}`;
+      el.freeMarginDisplay.className = isMarginExceeded
+        ? 'text-[11px] font-mono font-semibold text-rose-400 mt-0.5'
+        : 'text-[11px] font-mono text-emerald-400 mt-0.5';
+
+      if (isMarginExceeded) {
+        el.marginWarningBanner.classList.remove('hidden');
+      } else {
+        el.marginWarningBanner.classList.add('hidden');
+      }
+
+      // Live Move Pill
+      const moveDecimals = inst.unitLabel === 'pip' ? 1 : inst.digits;
+      const moveSign = signedUnits > 0 ? '+' : '';
+      const mt5Sign = signedMt5Points > 0 ? '+' : '';
+      el.liveMovePill.textContent = `${moveSign}${signedUnits.toFixed(moveDecimals)} ${inst.unitLabel}s (${mt5Sign}${signedMt5Points.toLocaleString()} MT5 pts)`;
+      el.liveMovePill.className = signedUnits >= 0
+        ? 'px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+        : 'px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30';
+
+      // Hero Card Color State
+      const isProfit = netPnl > 0.0001;
+      const isLoss = netPnl < -0.0001;
+
+      el.pnlHeroCard.classList.remove('border-emerald-500/40', 'border-rose-500/40', 'border-terminal-border');
+      el.netPnlDisplay.classList.remove('text-emerald-400', 'text-rose-400', 'text-white');
+      el.netPnlPhpDisplay.classList.remove('text-emerald-300/90', 'text-rose-300/90', 'text-slate-300');
+      el.receiptNetDisplay.classList.remove('text-emerald-400', 'text-rose-400', 'text-white');
+      el.pnlBadge.className = 'px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold border';
+
+      if (isProfit) {
+        el.pnlHeroCard.classList.add('border-emerald-500/40');
+        el.netPnlDisplay.classList.add('text-emerald-400');
+        el.netPnlPhpDisplay.classList.add('text-emerald-300/90');
+        el.receiptNetDisplay.classList.add('text-emerald-400');
+        el.pnlBadge.classList.add('bg-emerald-500/15', 'text-emerald-400', 'border-emerald-500/30');
+      } else if (isLoss) {
+        el.pnlHeroCard.classList.add('border-rose-500/40');
+        el.netPnlDisplay.classList.add('text-rose-400');
+        el.netPnlPhpDisplay.classList.add('text-rose-300/90');
+        el.receiptNetDisplay.classList.add('text-rose-400');
+        el.pnlBadge.classList.add('bg-rose-500/15', 'text-rose-400', 'border-rose-500/30');
+      } else {
+        el.pnlHeroCard.classList.add('border-terminal-border');
+        el.netPnlDisplay.classList.add('text-white');
+        el.netPnlPhpDisplay.classList.add('text-slate-300');
+        el.receiptNetDisplay.classList.add('text-white');
+        el.pnlBadge.classList.add('bg-slate-700/40', 'text-slate-300', 'border-slate-600');
+      }
+
+      // Populate Hero Numbers & Receipt Breakdown
+      const roiSign = roiPercent > 0 ? '+' : '';
+      el.netPnlDisplay.textContent = `${formatSignedCurrency(netPnl, '$', 2)} USD`;
+      el.netPnlPhpDisplay.textContent = `${formatSignedCurrency(netPnlPhp, '₱', 2)} PHP`;
+      el.pnlBadge.textContent = `${roiSign}${roiPercent.toFixed(2)}% ROI`;
+      el.newBalanceDisplay.textContent = formatPlainCurrency(newBalance, '$', 2);
+      el.newBalancePhpDisplay.textContent = `${formatPlainCurrency(newBalancePhp, '₱', 2)} PHP`;
+
+      el.receiptMoveDisplay.textContent = `${moveSign}${signedUnits.toFixed(moveDecimals)} ${inst.unitLabel}s`;
+      el.receiptUnitRateLabel.textContent = `Value per 1 ${inst.unitLabel} (${lotSize} lot)`;
+      el.receiptUnitRateDisplay.textContent = `$${dollarPerUnit.toFixed(4)}`;
+      el.receiptGrossDisplay.textContent = formatSignedCurrency(grossPnl, '$', 2);
+      el.receiptCommDisplay.textContent = totalCommission > 0 ? `-$${totalCommission.toFixed(3)}` : '$0.00';
+      el.receiptNetDisplay.textContent = `${formatSignedCurrency(netPnl, '$', 2)} (${formatSignedCurrency(netPnlPhp, '₱', 2)})`;
+
+      // Optional Stop Loss & Risk-to-Reward Calculation
+      if (slPrice !== null && !isNaN(slPrice) && slPrice > 0) {
+        const slSignedDelta = state.orderSide === 'BUY'
+          ? (slPrice - entryPrice)
+          : (entryPrice - slPrice);
+        const slSignedUnits = slSignedDelta / inst.unitSize;
+        const slUsdMult = getUsdConversionMultiplier(inst, slPrice);
+        const slDollarPerUnit = inst.contractSize * inst.unitSize * lotSize * slUsdMult;
+        const slNetPnl = (slSignedUnits * slDollarPerUnit) - totalCommission;
+        const slNetPnlPhp = slNetPnl * usdToPhp;
+
+        el.slDetailsGrid.classList.remove('hidden');
+        el.slDetailsGrid.classList.add('grid');
+        el.slSubtitle.textContent = `Stop Loss at ${slPrice.toFixed(inst.digits)} (${Math.abs(slSignedUnits).toFixed(moveDecimals)} ${inst.unitLabel}s)`;
+
+        el.slLossDisplay.textContent = `${formatSignedCurrency(slNetPnl, '$', 2)} USD`;
+        el.slLossDisplay.className = slNetPnl < 0
+          ? 'text-base font-mono font-bold text-rose-400'
+          : 'text-base font-mono font-bold text-emerald-400';
+
+        el.slLossPhpDisplay.textContent = `${formatSignedCurrency(slNetPnlPhp, '₱', 2)} PHP`;
+
+        const riskAmount = Math.max(0, -slNetPnl);
+        const riskPct = capital > 0 ? (riskAmount / capital) * 100 : 0;
+        el.slRiskPctDisplay.textContent = `${riskPct.toFixed(2)}%`;
+        el.slBalAfterDisplay.textContent = `Bal if SL: ${formatPlainCurrency(capital + slNetPnl, '$', 2)}`;
+
+        if (netPnl > 0 && riskAmount > 0) {
+          const rrRatio = netPnl / riskAmount;
+          el.rrBadge.textContent = `R:R  1 : ${rrRatio.toFixed(2)}`;
+          el.rrBadge.className = 'px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+        } else {
+          el.rrBadge.textContent = 'R:R N/A';
+          el.rrBadge.className = 'px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-terminal-panel text-slate-400 border border-terminal-border';
+        }
+      } else {
+        el.slDetailsGrid.classList.add('hidden');
+        el.slDetailsGrid.classList.remove('grid');
+        el.slSubtitle.textContent = 'Enter an optional SL price to see risk & R:R';
+        el.rrBadge.textContent = 'R:R —';
+        el.rrBadge.className = 'px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-terminal-panel text-slate-400 border border-terminal-border';
+      }
+
+      // Build Copyable Summary
+      state.lastSummaryText = [
+        `Fusion Markets Zero (MT5 • 1:100) — ${inst.symbol} (${state.orderSide} ${lotSize} lot)`,
+        `Entry: ${entryPrice.toFixed(inst.digits)} -> TP: ${tpPrice.toFixed(inst.digits)} (${moveSign}${signedUnits.toFixed(moveDecimals)} ${inst.unitLabel}s)`,
+        `Net Profit: ${formatSignedCurrency(netPnl, '$', 2)} USD / ${formatSignedCurrency(netPnlPhp, '₱', 2)} PHP (${roiSign}${roiPercent.toFixed(2)}%)`,
+        `Margin Used (1:100): ${formatPlainCurrency(requiredMargin, '$', 2)} | New Balance: ${formatPlainCurrency(newBalance, '$', 2)} (${formatPlainCurrency(newBalancePhp, '₱', 2)})`
+      ].join('\n');
+    }
+
+    function showToast(message) {
+      el.toastText.textContent = message;
+      el.toastNotification.classList.remove('translate-y-16', 'opacity-0');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        el.toastNotification.classList.add('translate-y-16', 'opacity-0');
+      }, 2400);
+    }
+
+    // =========================================================================
+    // 7. EVENT LISTENERS
+    // =========================================================================
+    el.categoryTabs.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.categoryFilter = btn.dataset.cat;
+        renderInstrumentDropdown();
+        syncControls();
+        calculateAndRender();
+      });
+    });
+
+    el.instrumentSelect.addEventListener('change', (e) => {
+      selectInstrument(e.target.value, true);
+    });
+
+    el.sideBuyBtn.addEventListener('click', () => {
+      state.orderSide = 'BUY';
+      syncControls();
+      calculateAndRender();
+    });
+
+    el.sideSellBtn.addEventListener('click', () => {
+      state.orderSide = 'SELL';
+      syncControls();
+      calculateAndRender();
+    });
+
+    el.flipDirectionBtn.addEventListener('click', () => {
+      state.orderSide = state.orderSide === 'BUY' ? 'SELL' : 'BUY';
+      syncControls();
+      calculateAndRender();
+    });
+
+    // Quick Lot Size Pills
+    document.querySelectorAll('.quick-lot').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        el.lotSizeInput.value = btn.dataset.lot;
+        calculateAndRender();
+      });
+    });
+
+    // Live calculation on any input change
+    [
+      el.entryPriceInput,
+      el.tpPriceInput,
+      el.slPriceInput,
+      el.capitalInput,
+      el.lotSizeInput,
+      el.usdPhpRateInput
+    ].forEach((inputEl) => {
+      inputEl.addEventListener('input', calculateAndRender);
+    });
+
+    // Reset Example Button
+    el.btnReset.addEventListener('click', () => {
+      state.categoryFilter = 'ALL';
+      el.capitalInput.value = '100';
+      el.lotSizeInput.value = '0.01';
+      el.usdPhpRateInput.value = '64.17';
+      renderInstrumentDropdown();
+      selectInstrument('NAS100', true);
+      showToast('Reset to NAS100 example ($100 capital, 0.01 lot)');
+    });
+
+    // Copy Summary Button (iframe-safe execCommand fallback)
+    el.copySummaryBtn.addEventListener('click', () => {
+      const textarea = document.createElement('textarea');
+      textarea.value = state.lastSummaryText;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('Copied trade breakdown to clipboard');
+      } catch (err) {
+        showToast('Unable to copy automatically');
+      }
+      document.body.removeChild(textarea);
+    });
+
+    // Initialize Application
+    renderInstrumentDropdown();
+    selectInstrument('NAS100', true);
+  </script>
+</body>
+</html>
